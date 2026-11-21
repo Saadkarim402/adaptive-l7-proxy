@@ -1,45 +1,45 @@
-version: 2
+version: "2"
 
 linters:
   enable:
     - depguard
     - errcheck
     - govet
+    - ineffassign
     - staticcheck
     - unused
-
-linters-settings:
-  depguard:
-    rules:
-      # Rule 5: Dependency allowlist for the entire repository
-      allowlist:
-        files:
-          - "$all"
-        allow:
-          - "$gostd"
-          - "github.com/Saadkarim402/adaptive-l7-proxy"
-          - "github.com/Saadkarim402/adaptive-l7-proxy/**"
-          - "github.com/redis/go-redis/v9"
-          - "github.com/prometheus/client_golang/**"
-          - "go.opentelemetry.io/otel"
-          - "go.opentelemetry.io/otel/**"
-          - "gopkg.in/yaml.v3"
-          - "github.com/alicebob/miniredis/v2"
-          - "go.uber.org/goleak"
-      # Core packages must import stdlib + internal/clock ONLY
-      core_packages:
-        files:
-          - "**/internal/ratelimit/**"
-          - "!**/internal/ratelimit/redisstore/**"
-          - "**/internal/adaptive/**"
-          - "**/internal/breaker/**"
-          - "**/internal/balancer/**"
-        deny:
-          - pkg: "github.com/redis/go-redis/v9"
-            desc: "core packages cannot import go-redis; only ratelimit/redisstore may import it"
-          - pkg: "github.com/prometheus/client_golang/**"
-            desc: "core packages cannot import prometheus; telemetry implements observer interfaces"
-          - pkg: "go.opentelemetry.io/otel/**"
-            desc: "core packages cannot import otel; telemetry implements observer interfaces"
-          - pkg: "net/http"
-            desc: "core packages cannot import net/http; pure algorithm packages only"
+  settings:
+    depguard:
+      rules:
+        # Rule 5: Dependency allowlist for the entire repository
+        allowlist:
+          files:
+            - "$all"
+          allow:
+            - "$gostd"
+            - "github.com/Saadkarim402/adaptive-l7-proxy"
+            - "github.com/Saadkarim402/adaptive-l7-proxy/**"
+            - "github.com/redis/go-redis/v9"
+            - "github.com/prometheus/client_golang/**"
+            - "go.opentelemetry.io/otel"
+            - "go.opentelemetry.io/otel/**"
+            - "gopkg.in/yaml.v3"
+            - "github.com/alicebob/miniredis/v2"
+            - "go.uber.org/goleak"
+        # Core packages must import stdlib + internal/clock ONLY
+        core_packages:
+          files:
+            - "**/internal/ratelimit/**"
+            - "!**/internal/ratelimit/redisstore/**"
+            - "**/internal/adaptive/**"
+            - "**/internal/breaker/**"
+            - "**/internal/balancer/**"
+          deny:
+            - pkg: "github.com/redis/go-redis/v9"
+              desc: "core packages cannot import go-redis; only ratelimit/redisstore may import it"
+            - pkg: "github.com/prometheus/client_golang/**"
+              desc: "core packages cannot import prometheus; telemetry implements observer interfaces"
+            - pkg: "go.opentelemetry.io/otel/**"
+              desc: "core packages cannot import otel; telemetry implements observer interfaces"
+            - pkg: "net/http"
+              desc: "core packages cannot import net/http; pure algorithm packages only"

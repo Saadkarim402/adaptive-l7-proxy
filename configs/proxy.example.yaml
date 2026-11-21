@@ -1,0 +1,110 @@
+listen:
+  https: ":8443"
+  http:  ":8080"
+  admin: "127.0.0.1:9102"
+
+tls:
+  cert_file: "certs/dev.crt"
+  key_file: "certs/dev.key"
+  min_version: "1.2"
+
+timeouts:
+  read_header: 5s
+  read: 30s
+  write: 30s
+  idle: 120s
+  pre_stop: 5s
+  drain: 30s
+
+upstreams:
+  - name: api
+    scheme: http
+    balancer: least_conn
+    backends:
+      - "http://backend-1:9001"
+      - "http://backend-2:9002"
+      - "http://backend-3:9003"
+    transport:
+      dial_timeout: 1s
+      tls_handshake_timeout: 2s
+      response_header_timeout: 5s
+      request_timeout: 10s
+      idle_conn_timeout: 30s
+      max_idle_conns_per_host: 512
+    health:
+      path: "/healthz"
+      interval: 2s
+      timeout: 500ms
+      unhealthy_threshold: 3
+      healthy_threshold: 2
+    breaker:
+      min_requests: 20
+      failure_ratio: 0.5
+      consec_failures: 5
+      window: 10s
+      open_for: 5s
+      max_open_for: 60s
+      jitter_pct: 0.2
+      half_open_probes: 1
+      close_after: 3
+    adaptive:
+      algorithm: vegas_aimd
+      initial: 20
+      min: 4
+      max: 1000
+      window: 250ms
+      min_samples: 10
+      backoff: 0.9
+      floor_windows: 8
+      min_rtt_horizon: 60s
+
+routes:
+  - match:
+      path_prefix: "/api/"
+    upstream: api
+    rate_limit: per_ip
+
+rate_limit:
+  redis:
+    addr: "redis:6379"
+    timeout: 5ms
+    pool_size: 64
+    bulkhead: 512
+    breaker:
+      consec_failures: 5
+      failure_ratio: 0.5
+      min_requests: 20
+      window: 2s
+      open_for: 1s
+      max_open_for: 30s
+      jitter_pct: 0.2
+  fallback:
+    shards: 64
+    slots_per_shard: 16384
+    limit_divisor: 2
+  policies:
+    - name: per_ip
+      algorithm: gcra
+      rate: 100
+      period: 1s
+      burst: 200
+      key:
+        by: ip
+        ipv4_prefix: 32
+        ipv6_prefix: 64
+      on_store_failure: local_fallback
+    - name: sms_send
+      algorithm: gcra
+      rate: 5
+      period: 60s
+      burst: 5
+      key:
+        by: header
+        name: X-Api-Key
+      on_store_failure: fail_closed
+
+telemetry:
+  otlp_endpoint: "jaeger:4317"
+  sample_ratio: 0.05
+  log_level: info
+  access_log_sample: 0.01

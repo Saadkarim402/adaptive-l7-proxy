@@ -1,0 +1,11 @@
+.git
+.gitignore
+docs/
+bin/
+certs/
+*.md
+coverage.out
+coverage.html
+.golangci.yml
+.github/
+Makefile

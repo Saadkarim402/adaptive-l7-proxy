@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adaptive L7 Proxy — Living Architecture (HLD &amp; LLD)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .node-card {
+      transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      cursor: pointer;
+    }
+    .node-card:hover { transform: translateY(-1px); }
+    .node-selected { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .dimmed { opacity: 0.35; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6 m-0">
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- Header + View Tabs -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">W1-03 · 5bbeceb</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button data-tab="map" class="tab-btn px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">
+          System Map
+        </button>
+        <button data-tab="hld" class="tab-btn px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+          HLD (Till Now)
+        </button>
+        <button data-tab="lld" class="tab-btn px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium">
+          LLD (Till Now)
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: SYSTEM MAP ==================== -->
+    <div id="view-map" class="tab-view space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)]">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] inline-block"></span> Built &amp; Verified
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (W1-04)
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (W1-05..08)
+          </span>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <button data-filter="all" class="filter-btn px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)]">All</button>
+          <button data-filter="built" class="filter-btn px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)]">Built</button>
+          <button data-filter="next" class="filter-btn px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)]">Next</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div class="lg:col-span-3 flex flex-col gap-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">1. Startup &amp; Inputs</div>
+          <div id="node-gencerts" data-status="built" class="node-card bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm">TLS Cert Generator</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-01</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              <code>scripts/gencerts</code> → self-signed ECDSA <code>dev.crt</code> &amp; <code>dev.key</code> (localhost, IPv4, IPv6).
+            </p>
+          </div>
+          <div id="node-config" data-status="built" class="node-card bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1.5 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm">Config &amp; Snapshot</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-02</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Strict YAML decode, 20+ validations, compiles immutable <code>Snapshot</code> with direct pointers + sorted routes.
+            </p>
+          </div>
+        </div>
+
+        <div class="hidden lg:flex lg:col-span-1 items-center justify-center">
+          <svg viewBox="0 0 48 24" class="w-10 h-6 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12h40M36 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+
+        <div class="lg:col-span-4 flex flex-col gap-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">2. The Proxy (cmd/proxy)</div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2 flex-1">
+            <div id="node-clock" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/clock</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Monotonic Real + Fake clock</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-01</span>
+            </div>
+            <div id="node-ratelimit" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/ratelimit</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Limiter interface &amp; Decision</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-01</span>
+            </div>
+            <div id="node-server" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/server</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Dual-stack IPv4/6 + TLS + Admin</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] font-medium">Next: W1-04</span>
+            </div>
+            <div id="node-proxy" data-status="next" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/proxy</div>
+                <div class="text-xs text-[var(--muted-foreground)]">ReverseProxy + trackedBody</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--card)] text-[var(--muted-foreground)] font-medium">W1-05</span>
+            </div>
+            <div id="node-balancer" data-status="next" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/balancer &amp; app</div>
+                <div class="text-xs text-[var(--muted-foreground)]">P2C, Mask, SIGTERM drain</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--card)] text-[var(--muted-foreground)] font-medium">W1-06..07</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hidden lg:flex lg:col-span-1 items-center justify-center">
+          <svg viewBox="0 0 48 24" class="w-10 h-6 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12h40M36 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+
+        <div class="lg:col-span-3 flex flex-col gap-3">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3. Test Backend</div>
+          <div id="node-mockbackend" data-status="built" class="node-card bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm">cmd/mockbackend</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-03</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)]">Finite-capacity M/G/c server simulating real worker queues.</p>
+            <div class="space-y-1 text-xs">
+              <div class="flex justify-between px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]"><span class="font-mono">/work</span><span>FIFO Semaphore</span></div>
+              <div class="flex justify-between px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]"><span class="font-mono">/healthz</span><span class="text-[var(--success)]">Bypasses queue</span></div>
+              <div class="flex justify-between px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]"><span class="font-mono">/slow?ms=N</span><span>Drain tests</span></div>
+              <div class="flex justify-between px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)]"><span class="font-mono">/admin/config</span><span>Live reload</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="node-ci" data-status="built" class="node-card bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <div class="flex items-center gap-2">
+            <span class="font-semibold text-sm">Engineering Guardrails &amp; CI</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-01</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            <code>depguard</code> isolates core packages · <code>Makefile</code> (<code>lint test race</code>) · GitHub Actions · Distroless non-root <code>Dockerfile</code>
+          </p>
+        </div>
+        <div class="text-xs font-mono text-[var(--success)] whitespace-nowrap">0 lint issues · -race green</div>
+      </div>
+
+      <div id="detail-panel" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="detail-title" class="text-sm font-semibold">Click any component above</h2>
+          <span id="detail-badge" class="text-xs px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">Inspector</span>
+        </div>
+        <p id="detail-desc" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
+        <div id="detail-files" class="text-xs font-mono text-[var(--foreground)] pt-1"></div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: HLD (TILL NOW) ==================== -->
+    <div id="view-hld" class="tab-view hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-semibold">High-Level Design (HLD) — Built Components Through W1-03</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Shows the end-to-end artifacts, runtime processes, and how configuration + certificates flow into the system.
+          </p>
+        </div>
+        <div class="w-full overflow-x-auto">
+          <svg viewBox="0 0 920 410" class="w-full min-w-[720px] h-auto" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow-hld" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+              </marker>
+            </defs>
+
+            <!-- Build / Operator Inputs -->
+            <rect x="20" y="30" width="210" height="86" rx="8" fill="var(--background)" stroke="var(--success)" stroke-width="1.5" />
+            <text x="35" y="54" fill="var(--foreground)" font-size="13" font-weight="600">scripts/gencerts</text>
+            <text x="35" y="74" fill="var(--muted-foreground)" font-size="12">make certs (ECDSA P-256)</text>
+            <text x="35" y="94" fill="var(--success)" font-size="12">→ certs/dev.crt + dev.key</text>
+
+            <rect x="20" y="150" width="210" height="110" rx="8" fill="var(--background)" stroke="var(--success)" stroke-width="1.5" />
+            <text x="35" y="174" fill="var(--foreground)" font-size="13" font-weight="600">configs/proxy.example.yaml</text>
+            <text x="35" y="196" fill="var(--muted-foreground)" font-size="12">1. Parse (KnownFields)</text>
+            <text x="35" y="214" fill="var(--muted-foreground)" font-size="12">2. Validate (20+ safety rules)</text>
+            <text x="35" y="232" fill="var(--success)" font-size="12">3. Compile → Snapshot</text>
+
+            <!-- Proxy Process Boundary -->
+            <rect x="300" y="24" width="290" height="245" rx="10" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="6 4" />
+            <text x="318" y="48" fill="var(--foreground)" font-size="13" font-weight="600">Proxy Process (cmd/proxy)</text>
+            <text x="318" y="66" fill="var(--muted-foreground)" font-size="12">Scaffold + Core Contracts Built</text>
+
+            <rect x="320" y="84" width="250" height="50" rx="6" fill="var(--card)" stroke="var(--success)" stroke-width="1.2" />
+            <text x="334" y="106" fill="var(--foreground)" font-size="12" font-weight="600">internal/clock (Real / Fake)</text>
+            <text x="334" y="123" fill="var(--muted-foreground)" font-size="12">Monotonic ns time (no time.Sleep)</text>
+
+            <rect x="320" y="146" width="250" height="50" rx="6" fill="var(--card)" stroke="var(--success)" stroke-width="1.2" />
+            <text x="334" y="168" fill="var(--foreground)" font-size="12" font-weight="600">internal/ratelimit (Contract)</text>
+            <text x="334" y="185" fill="var(--muted-foreground)" font-size="12">Limiter iface · Decision · Request</text>
+
+            <rect x="320" y="208" width="250" height="44" rx="6" fill="var(--card)" stroke="var(--warning)" stroke-width="1.2" stroke-dasharray="4 3" />
+            <text x="334" y="234" fill="var(--warning)" font-size="12" font-weight="600">W1-04..07: Server, Proxy, Balancer</text>
+
+            <!-- Mock Backend Process Boundary -->
+            <rect x="660" y="24" width="240" height="245" rx="10" fill="var(--background)" stroke="var(--success)" stroke-width="1.5" />
+            <text x="678" y="48" fill="var(--foreground)" font-size="13" font-weight="600">Mock Backend (W1-03)</text>
+            <text x="678" y="66" fill="var(--muted-foreground)" font-size="12">cmd/mockbackend (IdleTimeout 60s)</text>
+
+            <rect x="678" y="84" width="204" height="52" rx="6" fill="var(--card)" stroke="var(--border)" />
+            <text x="690" y="106" fill="var(--foreground)" font-size="12" font-weight="600">/work (M/G/c Queue)</text>
+            <text x="690" y="123" fill="var(--muted-foreground)" font-size="12">FIFO Semaphore + slowdown</text>
+
+            <rect x="678" y="148" width="204" height="50" rx="6" fill="var(--card)" stroke="var(--border)" />
+            <text x="690" y="170" fill="var(--foreground)" font-size="12" font-weight="600">/healthz · /ping · /slow</text>
+            <text x="690" y="187" fill="var(--success)" font-size="12">Bypass queue · Drain tests</text>
+
+            <rect x="678" y="210" width="204" height="44" rx="6" fill="var(--card)" stroke="var(--border)" />
+            <text x="690" y="236" fill="var(--foreground)" font-size="12">/admin/config · /crash · /metrics</text>
+
+            <!-- CI & Guardrails Bar -->
+            <rect x="20" y="305" width="880" height="82" rx="8" fill="var(--background)" stroke="var(--success)" stroke-width="1.5" />
+            <text x="40" y="330" fill="var(--foreground)" font-size="13" font-weight="600">CI, Packaging &amp; Boundary Guardrails (W1-01)</text>
+            <text x="40" y="352" fill="var(--muted-foreground)" font-size="12">• .golangci.yml (depguard): core packages isolated to stdlib + internal/clock</text>
+            <text x="40" y="370" fill="var(--muted-foreground)" font-size="12">• Makefile (lint, test, race, certs) · GitHub Actions CI · Multi-stage Distroless non-root Dockerfile</text>
+
+            <!-- Arrows -->
+            <line x1="230" y1="73" x2="296" y2="105" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow-hld)" />
+            <line x1="230" y1="205" x2="296" y2="205" stroke="var(--muted-foreground)" stroke-width="1.5" marker-end="url(#arrow-hld)" />
+            <line x1="590" y1="150" x2="656" y2="150" stroke="var(--muted-foreground)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow-hld)" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: LLD (TILL NOW) ==================== -->
+    <div id="view-lld" class="tab-view hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <!-- Package: internal/config -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">internal/config</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">W1-02</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">Parse(r) / ParseBytes(b) / ParseFile(p)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ yaml.NewDecoder → KnownFields(true) → Validate(&amp;cfg)</div>
+            <div class="text-[var(--primary)] pt-1">Validate(cfg *Config) error</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ len(Backends) &lt;= 64 (uint64 Mask)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Scheme ∈ {http, https} (rejects h2c)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ IdleConnTimeout &lt; 60s (backend keep-alive)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Algorithm == "gcra" &amp; T*Burst &lt; 2^62</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ Routes → valid Upstream &amp; Policy names</div>
+            <div class="text-[var(--primary)] pt-1">Compile(cfg) → *Snapshot</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Upstreams: map[string]*CompiledUpstream</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Policies:  map[string]*CompiledPolicy (TNs, TauNs)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ Routes:    []*CompiledRoute (sorted longest-first)</div>
+            <div class="text-[var(--success)] pt-1">Snapshot.Match(r *http.Request) *CompiledRoute</div>
+          </div>
+        </div>
+
+        <!-- Package: cmd/mockbackend -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">cmd/mockbackend</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">W1-03</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">ConfigHolder</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ val atomic.Pointer[Config] · Load() · Store() · UpdateFromJSON()</div>
+            <div class="text-[var(--primary)] pt-1">Semaphore (FIFO M/G/c queue)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ mu sync.Mutex, running int, limit int, waiters []chan struct{}</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Acquire(ctx) bool  // fast path or enqueue + cancel cleanup</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Release()          // running-- + drainWaitersLocked()</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ SetLimit(n int)    // live worker resize + wake waiters</div>
+            <div class="text-[var(--primary)] pt-1">Server (http.Server{IdleTimeout: 60s})</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ GET /ping, /healthz, /slow?ms=N, /work, /metrics</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ GET/POST /admin/config, POST /admin/crash</div>
+          </div>
+        </div>
+
+        <!-- Package: internal/clock & internal/ratelimit -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">internal/clock &amp; internal/ratelimit</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">W1-01</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">clock.Clock interface</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ NowNano() int64</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Real { start time.Time }</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ Fake { ns atomic.Int64 } · Advance(d) · Set(ns)</div>
+            <div class="text-[var(--primary)] pt-1">ratelimit.Limiter interface</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Allow(ctx, Request{Key, Cost}) (Decision, error)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ Source ∈ {Redis, Local, FailOpen, FailClosed}</div>
+          </div>
+        </div>
+
+        <!-- Package: scripts/gencerts & depguard -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">scripts/gencerts &amp; depguard</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">W1-01</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">gencerts.run()</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ ecdsa.GenerateKey(P256) + x509.CreateCertificate</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ SANs: localhost, 127.0.0.1, ::1</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ PEM output → certs/dev.crt &amp; certs/dev.key</div>
+            <div class="text-[var(--primary)] pt-1">depguard (.golangci.yml v2)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ Core pkgs deny: go-redis, prometheus, otel, net/http</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const DETAILS = {
+      "node-gencerts": {
+        title: "TLS Certificate Generator (W1-01)",
+        badge: "Built",
+        desc: "Generates self-signed ECDSA P-256 certificates (certs/dev.crt and certs/dev.key) with SANs for localhost, 127.0.0.1, and ::1. Required for HTTPS and HTTP/2 ALPN negotiation without committing private keys to Git.",
+        files: "Files: scripts/gencerts/main.go · Makefile (make certs)"
+      },
+      "node-config": {
+        title: "Strict YAML Config & Snapshot Compiler (W1-02)",
+        badge: "Built · 1.38M fuzz execs",
+        desc: "Parses YAML with KnownFields(true), enforces 20+ invariants (<=64 backends for uint64 Mask, idle_conn_timeout < 60s backend keep-alive, T*burst < 2^62, GCRA-only in v1), and compiles names into direct memory pointers + sorted longest-prefix routes.",
+        files: "Files: internal/config/{config,parse,validate,snapshot}.go · configs/proxy.example.yaml"
+      },
+      "node-clock": {
+        title: "Monotonic Clock Abstraction (W1-01)",
+        badge: "Built",
+        desc: "Provides a monotonic NowNano() interface with Real (time.Since) and Fake (atomic Advance) implementations so breaker, adaptive, and rate-limiter unit tests are 100% deterministic without time.Sleep.",
+        files: "Files: internal/clock/clock.go · internal/clock/clock_test.go"
+      },
+      "node-ratelimit": {
+        title: "Rate Limiter Core Contract (W1-01)",
+        badge: "Built (Interface)",
+        desc: "Defines the Limiter Strategy interface, Decision, Request, and Source types. Protected by depguard so it stays pure Go (no Redis, Prometheus, or net/http imports).",
+        files: "Files: internal/ratelimit/limiter.go"
+      },
+      "node-server": {
+        title: "Dual-Stack TLS & Admin Server (W1-04)",
+        badge: "Next Up [DELEGATE]",
+        desc: "Separate tcp4 and tcp6 (IPV6_V6ONLY=1) listeners, TLS 1.2/1.3 AEAD-only cipher suites, ALPN h2/http1.1, atomic cert hot-reload via GetCertificate, and an isolated admin server (:9102) for /healthz, /readyz, and /metrics.",
+        files: "Target: internal/server/"
+      },
+      "node-proxy": {
+        title: "Proxy Forwarding Core v0 (W1-05)",
+        badge: "Upcoming [BUILD MYSELF]",
+        desc: "Route matching, per-backend ReverseProxy + pooled http.Transport, trackedBody + flight for exactly-once permit release, 502/504/499 error mapping, and zero goroutine leaks (goleak).",
+        files: "Target: internal/proxy/"
+      },
+      "node-balancer": {
+        title: "Balancer & Graceful Shutdown (W1-06..07)",
+        badge: "Upcoming [BUILD MYSELF]",
+        desc: "W1-06 builds uint64 Mask, RoundRobin, and P2C least-conn (0 allocs/op). W1-07 builds the SIGTERM drain state machine (/readyz 503 -> pre_stop -> Shutdown -> h2 GOAWAY / h1 Connection: close).",
+        files: "Target: internal/balancer/, internal/upstream/, internal/app/shutdown.go"
+      },
+      "node-mockbackend": {
+        title: "Finite-Capacity Mock Backend (W1-03)",
+        badge: "Built · Tail latency 10x verified",
+        desc: "Simulates an M/G/c server using a FIFO Semaphore with live worker resizing and cancellation cleanup. /healthz bypasses the queue; /work reproduces real queueing overload; /admin/config updates behavior atomically at runtime.",
+        files: "Files: cmd/mockbackend/{main,config,server,server_test}.go"
+      },
+      "node-ci": {
+        title: "Engineering Guardrails, CI & Docker (W1-01)",
+        badge: "Built",
+        desc: "golangci-lint v2 depguard enforces pure core packages. Makefile runs lint/test/race. Multi-stage Dockerfile builds a static binary into distroless non-root.",
+        files: "Files: .golangci.yml · Makefile · Dockerfile · .github/workflows/ci.yml"
+      }
+    };
+
+    // Tabs
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const tabViews = document.querySelectorAll(".tab-view");
+    tabBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach(b => {
+          b.classList.remove("bg-[var(--primary)]", "text-[var(--primary-foreground)]");
+          b.classList.add("bg-[var(--card)]", "text-[var(--foreground)]");
+        });
+        btn.classList.remove("bg-[var(--card)]", "text-[var(--foreground)]");
+        btn.classList.add("bg-[var(--primary)]", "text-[var(--primary-foreground)]");
+
+        tabViews.forEach(v => v.classList.add("hidden"));
+        document.getElementById("view-" + target).classList.remove("hidden");
+      });
+    });
+
+    // Inspector
+    const cards = document.querySelectorAll(".node-card");
+    const detailTitle = document.getElementById("detail-title");
+    const detailBadge = document.getElementById("detail-badge");
+    const detailDesc = document.getElementById("detail-desc");
+    const detailFiles = document.getElementById("detail-files");
+
+    function selectNode(id) {
+      cards.forEach(c => c.classList.remove("node-selected"));
+      const el = document.getElementById(id);
+      if (el) el.classList.add("node-selected");
+      const info = DETAILS[id];
+      if (!info) return;
+      detailTitle.textContent = info.title;
+      detailBadge.textContent = info.badge;
+      detailDesc.textContent = info.desc;
+      detailFiles.textContent = info.files;
+    }
+
+    cards.forEach(card => card.addEventListener("click", () => selectNode(card.id)));
+
+    const filterBtns = document.querySelectorAll(".filter-btn");
+    filterBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.filter;
+        filterBtns.forEach(b => {
+          b.classList.remove("bg-[var(--primary)]", "text-[var(--primary-foreground)]");
+          b.classList.add("bg-[var(--card)]", "text-[var(--foreground)]");
+        });
+        btn.classList.remove("bg-[var(--card)]", "text-[var(--foreground)]");
+        btn.classList.add("bg-[var(--primary)]", "text-[var(--primary-foreground)]");
+
+        cards.forEach(card => {
+          const status = card.dataset.status;
+          card.classList.toggle("dimmed", !(mode === "all" || status === mode));
+        });
+      });
+    });
+
+    selectNode("node-mockbackend");
+  </script>
+</body>
+</html>

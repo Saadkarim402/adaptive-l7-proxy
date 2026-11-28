@@ -21,6 +21,7 @@ Source of truth for contracts: `ARCHITECTURE.md` (stages S1–S7, metrics, failu
 11. **Hot-path packages need benchmarks** (`-benchmem`): `ratelimit/local`, `adaptive`, `breaker`, `balancer`, `upstream`. Allocation regressions fail review.
 12. **One ticket = one branch = one PR.** Commit messages: `type(scope): summary [W1-05]`. Do not edit the five docs without a separate, flagged PR.
 13. **Living Architecture Diagram.** Keep `docs/architecture.html` (and the session's `architecture-built-so-far.html` artifact) updated in one place after every major commit/ticket. Keep its System Map, HLD, and LLD tabs descriptive enough that anyone opening it understands the entire product, data/control flows, and exact package contracts at a glance.
+14. **Interactive Visual Playgrounds Before `[BUILD MYSELF]` Tickets.** Before implementing complex `[BUILD MYSELF]` tickets, build a compact interactive HTML playground so the mental model is clear before writing Go code: `S1–S7` Request Stepper (`W1-05`/`W2-09`), P2C vs. Round-Robin Visualizer (`W1-06`), Circuit Breaker Peek/CAS State Machine (`W2-01`), GCRA Virtual-Bucket Timeline (`W2-04`/`W2-05`), and Vegas+AIMD Overload Simulator (`W3-01`/`W3-02`).
 
 **Definition of Done (every ticket):** acceptance criteria met · tests written and green with `-race` · benchmarks for hot-path packages · lint clean · metrics/log/span names match the docs · living diagram (`docs/architecture.html`) updated · short note appended to `docs/FINDINGS.md` if anything surprising happened.
 

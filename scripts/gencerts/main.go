@@ -23,6 +23,7 @@ func main() {
 }
 
 func run() error {
+	// Generate an ECDSA P-256 private/public keypair for local HTTPS and HTTP/2 (ALPN) testing.
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return fmt.Errorf("generate private key: %w", err)
@@ -34,6 +35,7 @@ func run() error {
 		return fmt.Errorf("generate serial number: %w", err)
 	}
 
+	// Self-signed X.509 certificate template with SANs for localhost, IPv4, and IPv6 loopback.
 	template := x509.Certificate{
 		SerialNumber: serialNumber,
 		Subject: pkix.Name{

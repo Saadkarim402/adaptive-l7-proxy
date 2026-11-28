@@ -105,6 +105,7 @@ func validateUpstreamPool(u *UpstreamConfig, path string) error {
 		return &ValidationError{Field: path + ".backends", Message: "upstream must have at least one backend"}
 	}
 	if len(u.Backends) > 64 {
+		// Balancer tracks eligible backends in a uint64 bitmask (1 bit per backend).
 		return &ValidationError{Field: path + ".backends", Message: "max 64 backends per upstream pool (uint64 bitmask limit)"}
 	}
 

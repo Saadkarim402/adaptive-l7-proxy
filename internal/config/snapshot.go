@@ -63,6 +63,7 @@ func Compile(cfg *Config) (*Snapshot, error) {
 		Routes:    make([]*CompiledRoute, 0, len(cfg.Routes)),
 	}
 
+	// Step 1: Copy each upstream pool into a CompiledUpstream keyed by name.
 	for i := range cfg.Upstreams {
 		u := &cfg.Upstreams[i]
 		snap.Upstreams[u.Name] = &CompiledUpstream{
@@ -82,6 +83,8 @@ func Compile(cfg *Config) (*Snapshot, error) {
 		divisor = 1
 	}
 
+	// Step 2: Precompute GCRA timing constants (TNs, TauNs) once at compile time
+	// so the request hot path avoids per-request division or duration math.
 	for i := range cfg.RateLimit.Policies {
 		p := &cfg.RateLimit.Policies[i]
 		tNs := (p.Period.Nanoseconds() * int64(divisor)) / p.Rate
@@ -100,6 +103,8 @@ func Compile(cfg *Config) (*Snapshot, error) {
 		}
 	}
 
+	// Step 3: Wire each route directly to *CompiledUpstream and *CompiledPolicy pointers
+	// so request routing never performs map lookups by string name.
 	for _, r := range cfg.Routes {
 		compiled := &CompiledRoute{
 			PathPrefix: r.Match.PathPrefix,
@@ -111,7 +116,7 @@ func Compile(cfg *Config) (*Snapshot, error) {
 		snap.Routes = append(snap.Routes, compiled)
 	}
 
-	// Sort routes by prefix length descending (longest prefix match)
+	// Step 4: Sort routes longest-prefix-first so /api/v2/ matches before /api/.
 	sort.SliceStable(snap.Routes, func(i, j int) bool {
 		return len(snap.Routes[i].PathPrefix) > len(snap.Routes[j].PathPrefix)
 	})

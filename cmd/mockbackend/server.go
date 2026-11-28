@@ -17,12 +17,14 @@ import (
 
 var pingPayload = bytes.Repeat([]byte("a"), 1024)
 
-// Semaphore manages a finite pool of workers with FIFO queueing and cancellation support.
+// Semaphore models a finite pool of workers (e.g. 32 threads/DB conns).
+// Unlike a buffered channel, it supports FIFO queueing, dynamic resizing via SetLimit,
+// and clean removal from the queue if the client cancels mid-wait.
 type Semaphore struct {
 	mu      sync.Mutex
 	running int
 	limit   int
-	waiters []chan struct{}
+	waiters []chan struct{} // FIFO queue of waiting requests
 }
 
 // NewSemaphore creates a worker semaphore with the specified capacity limit.
@@ -45,15 +47,18 @@ func (s *Semaphore) SetLimit(newLimit int) {
 	s.drainWaitersLocked()
 }
 
-// Acquire requests a worker permit. Returns true if acquired, false if ctx cancelled.
+// Acquire requests a worker permit. If all workers are busy, the caller waits
+// in FIFO order until a permit frees up or ctx is cancelled.
 func (s *Semaphore) Acquire(ctx context.Context) bool {
 	s.mu.Lock()
 	if s.running < s.limit {
+		// Fast path: a worker slot is free right now.
 		s.running++
 		s.mu.Unlock()
 		return true
 	}
 
+	// Slow path: all workers busy; enqueue a personal wake-up channel at the back of the line.
 	ch := make(chan struct{}, 1)
 	s.waiters = append(s.waiters, ch)
 	s.mu.Unlock()
@@ -64,13 +69,13 @@ func (s *Semaphore) Acquire(ctx context.Context) bool {
 	case <-ctx.Done():
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		// If permit arrived while ctx was cancelling, pass it to the next waiter
+		// Race guard: if a permit was handed to ch right as ctx cancelled, pass it to the next waiter.
 		select {
 		case <-ch:
 			s.running--
 			s.drainWaitersLocked()
 		default:
-			// Remove waiter from slice
+			// Otherwise remove ourselves from the FIFO queue so we don't leak a dead waiter.
 			for i, w := range s.waiters {
 				if w == ch {
 					s.waiters = append(s.waiters[:i], s.waiters[i+1:]...)
@@ -230,12 +235,14 @@ func (s *Server) processEcho(w http.ResponseWriter, r *http.Request, cfg Config)
 }
 
 func (s *Server) processCapacity(w http.ResponseWriter, r *http.Request, cfg Config) {
+	// Reject immediately with 503 if the waiting line already hit queue_cap.
 	if s.sem.QueueDepth() >= cfg.QueueCap && cfg.QueueCap > 0 {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		_, _ = w.Write([]byte("queue full\n")) // why: 503 queue capacity response
 		return
 	}
 
+	// Wait in line for a worker permit (this wait time is real queueing latency).
 	if !s.sem.Acquire(r.Context()) {
 		return // Client cancelled while waiting in queue
 	}
@@ -244,6 +251,7 @@ func (s *Server) processCapacity(w http.ResponseWriter, r *http.Request, cfg Con
 	s.inFlight.Add(1)
 	defer s.inFlight.Add(-1)
 
+	// Simulate realistic variable work time: service_ms * slowdown * lognormal(sigma).
 	svcMS := cfg.ServiceMS * cfg.Slowdown
 	if cfg.ServiceSigma > 0 {
 		svcMS *= math.Exp(rand.NormFloat64() * cfg.ServiceSigma)

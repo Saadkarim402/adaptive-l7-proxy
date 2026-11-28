@@ -8,18 +8,19 @@ import (
 )
 
 // Config defines the runtime behavior of the mock backend.
+// It can be updated live via POST /admin/config during chaos tests.
 type Config struct {
-	Mode         string  `json:"mode"`
-	LatencyMS    float64 `json:"latency_ms"`
-	JitterMS     float64 `json:"jitter_ms"`
-	ErrorRate    float64 `json:"error_rate"`
-	ErrorStatus  int     `json:"error_status"`
-	Workers      int     `json:"workers"`
-	ServiceMS    float64 `json:"service_ms"`
-	ServiceSigma float64 `json:"service_sigma"`
-	Slowdown     float64 `json:"slowdown"`
-	QueueCap     int     `json:"queue_cap"`
-	HangPct      float64 `json:"hang_pct"`
+	Mode         string  `json:"mode"`          // "capacity" (M/G/c worker queue) or "echo" (fixed delay)
+	LatencyMS    float64 `json:"latency_ms"`    // base delay in echo mode
+	JitterMS     float64 `json:"jitter_ms"`     // random extra delay [0, jitter_ms) in echo mode
+	ErrorRate    float64 `json:"error_rate"`    // probability [0.0, 1.0] of returning ErrorStatus
+	ErrorStatus  int     `json:"error_status"`  // HTTP status returned when ErrorRate triggers
+	Workers      int     `json:"workers"`       // max concurrent requests in capacity mode
+	ServiceMS    float64 `json:"service_ms"`    // mean work duration per request in capacity mode
+	ServiceSigma float64 `json:"service_sigma"` // lognormal variance (0 = deterministic service time)
+	Slowdown     float64 `json:"slowdown"`      // multiplier on ServiceMS (e.g. 5.0 = 5x slower backend)
+	QueueCap     int     `json:"queue_cap"`     // max queued requests before rejecting with 503
+	HangPct      float64 `json:"hang_pct"`      // percentage [0, 100] of requests that hang until client cancels
 }
 
 // DefaultConfig returns a standard default capacity-mode configuration.

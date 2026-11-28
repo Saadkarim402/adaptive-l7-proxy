@@ -36,12 +36,14 @@ func main() {
 	fmt.Printf("mockbackend listening on %s (mode=%s, workers=%d, service=%.1fms)\n",
 		ln.Addr().String(), cfg.Mode, cfg.Workers, cfg.ServiceMS)
 
+	// Start serving in a background goroutine so main can block on OS shutdown signals.
 	go func() {
 		if err := srv.httpServer.Serve(ln); err != nil && err != http.ErrServerClosed {
 			fmt.Fprintf(os.Stderr, "server error: %v\n", err)
 		}
 	}()
 
+	// Wait for SIGINT (Ctrl+C) or SIGTERM (docker stop), then drain gracefully.
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
 	<-sigCh

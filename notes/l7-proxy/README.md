@@ -13,6 +13,7 @@ Welcome to your **Obsidian learning vault** for `adaptive-l7-proxy`.
 - [[01 - System Overview]] — The 5 brains, `S1 → S7` lifecycle, Data Plane vs Control Plane
 - [[02 - Week 1 Notes]] — Scaffold, Config/Snapshot, Mockbackend, Server/TLS
 - [[03 - Proxy Core (internal-proxy)]] — `NewTransport`, `Flight` CAS-once, `TrackedBody`, `MapError`
+- [[04 - Load Balancer & Pool]] — `Mask` (`uint64`), `P2C` (2 ns/op), `RoundRobin` (64B padded), `Pool.Eligible`/`Admit`
 
 ## Quick Links to Repo Docs
 - `docs/ARCHITECTURE.md` — Stages S1–S7, metrics, timeouts, failure matrix

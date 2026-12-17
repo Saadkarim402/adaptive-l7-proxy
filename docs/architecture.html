@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">W1-04</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">W1-05</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -50,10 +50,10 @@
             <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] inline-block"></span> Built &amp; Verified
           </span>
           <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (W1-05)
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (W1-06)
           </span>
           <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (W1-06..08)
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (W1-07..08)
           </span>
         </div>
         <div class="flex items-center gap-2 text-xs">
@@ -116,19 +116,19 @@
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-04</span>
             </div>
-            <div id="node-proxy" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
+            <div id="node-proxy" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
                 <div class="text-xs font-semibold">internal/proxy</div>
-                <div class="text-xs text-[var(--muted-foreground)]">ReverseProxy + trackedBody</div>
+                <div class="text-xs text-[var(--muted-foreground)]">ReverseProxy + Flight + TrackedBody</div>
               </div>
-              <span class="text-xs px-2 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] font-medium">Next: W1-05</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-05</span>
             </div>
-            <div id="node-balancer" data-status="next" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
+            <div id="node-balancer" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
               <div>
                 <div class="text-xs font-semibold">internal/balancer &amp; app</div>
                 <div class="text-xs text-[var(--muted-foreground)]">P2C, Mask, SIGTERM drain</div>
               </div>
-              <span class="text-xs px-2 py-0.5 rounded bg-[var(--card)] text-[var(--muted-foreground)] font-medium">W1-06..07</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] font-medium">Next: W1-06</span>
             </div>
           </div>
         </div>
@@ -304,6 +304,23 @@
           </div>
         </div>
 
+        <!-- Package: internal/proxy -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">internal/proxy</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">W1-05</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">NewTransport(scheme, cfg) *http.Transport</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ DisableCompression=true · MaxConnsPerHost=0 · h2 for https</div>
+            <div class="text-[var(--primary)] pt-1">Flight &amp; TrackedBody (CAS-once release)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Flight.Release(): atomic.Bool.CompareAndSwap(false, true)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ TrackedBody: Read(EOF) / Close() / ErrorHandler → Release()</div>
+            <div class="text-[var(--primary)] pt-1">Handler.ServeHTTP &amp; MapError</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ MaxBytesReader(10MiB) · XFF preserved · 499/502/504</div>
+          </div>
+        </div>
+
         <!-- Package: internal/server -->
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -394,13 +411,13 @@
       },
       "node-proxy": {
         title: "Proxy Forwarding Core v0 (W1-05)",
-        badge: "Next Up [BUILD MYSELF]",
-        desc: "Route matching, per-backend ReverseProxy + pooled http.Transport, trackedBody + flight for exactly-once permit release, 502/504/499 error mapping, and zero goroutine leaks (goleak).",
-        files: "Target: internal/proxy/"
+        badge: "Built · goleak + 20x -race green",
+        desc: "Route matching via atomic Snapshot, pooled http.Transport (DisableCompression=true, MaxConnsPerHost=0), streaming ReverseProxy (FlushInterval=-1), Flight + TrackedBody CAS-once release, XFF preservation, 10 MiB body cap, and 499/502/504 error mapping.",
+        files: "Files: internal/proxy/{transport,forward,handler,proxy_test}.go"
       },
       "node-balancer": {
         title: "Balancer & Graceful Shutdown (W1-06..07)",
-        badge: "Upcoming [BUILD MYSELF]",
+        badge: "Next Up",
         desc: "W1-06 builds uint64 Mask, RoundRobin, and P2C least-conn (0 allocs/op). W1-07 builds the SIGTERM drain state machine (/readyz 503 -> pre_stop -> Shutdown -> h2 GOAWAY / h1 Connection: close).",
         files: "Target: internal/balancer/, internal/upstream/, internal/app/shutdown.go"
       },

@@ -1,0 +1,21 @@
+# Adaptive L7 Proxy — Learning Vault
+
+Welcome to your **Obsidian learning vault** for `adaptive-l7-proxy`.
+
+## How to Open in Obsidian
+1. Open **Obsidian** → **Open folder as vault**.
+2. Select: `c:\Users\Saad\Desktop\adaptive-l7-proxy\notes`
+3. Everything here is plain Markdown — both you and Antigravity can read and update these notes directly.
+
+---
+
+## Index
+- [[01 - System Overview]] — The 5 brains, `S1 → S7` lifecycle, Data Plane vs Control Plane
+- [[02 - Week 1 Notes]] — Scaffold, Config/Snapshot, Mockbackend, Server/TLS
+- [[03 - Proxy Core (internal-proxy)]] — `NewTransport`, `Flight` CAS-once, `TrackedBody`, `MapError`
+
+## Quick Links to Repo Docs
+- `docs/ARCHITECTURE.md` — Stages S1–S7, metrics, timeouts, failure matrix
+- `docs/LLD_AND_REPO_STRUCTURE.md` — Interfaces, package tree, Lua scripts
+- `docs/TRADEOFFS.md` — ADRs (interview prep)
+- `docs/ANTIGRAVITY_BUILD_PLAN.md` — 5-week ticket plan & rules

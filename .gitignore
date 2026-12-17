@@ -12,3 +12,5 @@ certs/
 .idea/
 .vscode/
 *.swp
+.obsidian/
+**/.obsidian/

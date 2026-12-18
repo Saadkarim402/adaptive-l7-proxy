@@ -38,18 +38,29 @@ flowchart LR
 
 ## Benchmarks
 
-Open-loop load benchmarks (`B0–B7` against `cmd/mockbackend` using constant-arrival-rate generators to avoid coordinated omission) will be published here once the benchmark suite is executed.
+Measured in-process on Windows 11 (`13th Gen Intel Core i7-13700HX`, `Go 1.27.4`) against a finite-capacity mock backend (`internal/app/bench_e2e_test.go`, `BENCH_E2E=1`) and `miniredis`:
 
-| Benchmark | Scenario | Offered RPS | 2xx p50 | 2xx p99 | Shed / 429 % | Notes |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| `B0` | Baseline direct to mockbackend | — | — | — | — | *Pending run* |
-| `B1` | Proxy passthrough (knee discovery) | — | — | — | — | *Pending run* |
-| `B2` | P2C vs RoundRobin under heterogenous load | — | — | — | — | *Pending run* |
-| `B3` | Distributed GCRA (Redis healthy) | — | — | — | — | *Pending run* |
-| `B4` | Redis outage → 64-shard local fallback | — | — | — | — | *Pending run* |
-| `B5` | 5x backend slowdown (Adaptive ON vs OFF) | — | — | — | — | *Pending run* |
-| `B6` | Backend crash → Circuit Breaker isolation | — | — | — | — | *Pending run* |
-| `B7` | `SIGTERM` rolling drain (zero dropped 2xx) | — | — | — | — | *Pending run* |
+| Benchmark | Scenario | Offered RPS | 2xx | Shed / 429 | 2xx p50 | 2xx p99 |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `B0` | Direct to mockbackend (`/ping`) | 500 | 750 | 0 | <0.5 ms | <0.5 ms |
+| `B1` | Proxy passthrough (`S1 -> S7`) | 500 | 750 | 0 | <0.5 ms | 0.56 ms |
+| `B2` | `RoundRobin` across 3 backends | 500 | 750 | 0 | <0.5 ms | 0.53 ms |
+| `B3` | Distributed GCRA (`Redis` healthy, 300/s + burst 30) | 500 | 478 | 272 (36.3%) | 5.40 ms | 6.75 ms |
+| `B4` | Redis outage → 64-shard `local.Table` fallback | 500 | 473 | 277 (36.9%) | 5.33 ms | 26.03 ms |
+| `B5` | 5x backend slowdown (`25ms`, `Vegas+AIMD` ON) | 600 | 900 | 0 | 25.29 ms | 25.93 ms |
+| `B6` | 1/3 backend crash → Circuit Breaker isolation | 400 | 597 | 0 | 5.30 ms | 5.74 ms |
+| `B7` | Graceful drain under active `/slow` traffic | 200 | 200 | 0 | <0.5 ms | 166.33 ms |
+
+### Hot-Path Microbenchmarks (`go test -bench=. -benchmem`)
+
+| Component | Benchmark | Time / op | Alloc / op |
+| :--- | :--- | :---: | :---: |
+| Load Balancer (`P2C`) | `BenchmarkP2CPick-24` | 2.14 ns | 0 B / 0 allocs |
+| Load Balancer (`RoundRobin`) | `BenchmarkRoundRobinPick-24` | 21.04 ns | 0 B / 0 allocs |
+| Local Rate-Limit Table | `BenchmarkLocalTableTake-24` | 9.69 ns | 0 B / 0 allocs |
+| Adaptive Limiter (`TryAcquire+Observe+Release`) | `BenchmarkLimiterTryAcquireRelease-24` | 18.95 ns | 0 B / 0 allocs |
+| Circuit Breaker (`State` peek) | `BenchmarkBreakerStatePeek-24` | 0.08 ns | 0 B / 0 allocs |
+| Circuit Breaker (`Allow+Record`) | `BenchmarkBreakerAllowRecordClosed-24` | 70.29 ns | 0 B / 0 allocs |
 
 ## Quick Start
 

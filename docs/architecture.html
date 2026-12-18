@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">ratelimit + local</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">adaptive (Vegas+AIMD)</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -106,6 +106,13 @@
               <div>
                 <div class="text-xs font-semibold">internal/ratelimit &amp; local</div>
                 <div class="text-xs text-[var(--muted-foreground)]">GCRA Lua + 64-shard pointer-free table</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
+            </div>
+            <div id="node-adaptive" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/adaptive</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Vegas+AIMD + 64-bucket log histogram</div>
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
@@ -435,6 +442,10 @@
             <div class="text-[var(--muted-foreground)] pl-2">├─ Policy.ToGCRA(div) · KeyExtract (IPv6 /64, trusted XFF)</div>
             <div class="text-[var(--muted-foreground)] pl-2">├─ scripts/gcra.lua (atomic Redis TIME + PX TTL)</div>
             <div class="text-[var(--muted-foreground)] pl-2">└─ local.Table: 64 padded shards, 16B slots, min-TAT evict (0 allocs)</div>
+            <div class="text-[var(--primary)] pt-1">adaptive.Limiter (Vegas+AIMD)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ TryAcquire() CAS · Observe(rtt, Outcome) · Release() · Tick()</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ histogram: 64 atomic log buckets (4/octave, p50 ±12%, 0 allocs)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ VegasAIMD: q=L*(1-minRTT/RTT), α=3lg, β=6lg, minRTTRing rebase</div>
           </div>
         </div>
 
@@ -484,6 +495,12 @@
         badge: "Built · 0 allocs/op · Fuzz green",
         desc: "Pure stdlib + clock GCRA engine: Policy.ToGCRA(divisor), Registry, embedded scripts/gcra.lua, KeyExtract (IPv6 /64 grouping, trusted XFF, brace sanitization), and 64-shard pointer-free open-addressed local Table with min-TAT eviction.",
         files: "Files: internal/ratelimit/{limiter,policy,algorithm,gcra,keyextract}.go · scripts/gcra.lua · local/{table,limiter}.go"
+      },
+      "node-adaptive": {
+        title: "Adaptive Concurrency Limiter (internal/adaptive)",
+        badge: "Built · 0 allocs/op · Pure stdlib+clock",
+        desc: "Lock-free TryAcquire/Observe/Release hot path backed by a 64-bucket log-scale atomic histogram (p50 within ±12%), Vegas+AIMD Little's Law queue estimator with app-limited hold, and minRTTRing floor rebasing.",
+        files: "Files: internal/adaptive/{limiter,histogram,algorithm,vegas,aimd,minrtt}.go"
       },
       "node-server": {
         title: "Dual-Stack TLS & Admin Server (W1-04)",

@@ -18,6 +18,7 @@ Welcome to your **Obsidian learning vault** for `adaptive-l7-proxy`.
 - [[06 - Ingress Middleware]] — `Recover`, `RequestID` validator/generator, sampled JSON `AccessLog`
 - [[07 - Circuit Breaker]] — State pattern, 10-bucket window, `State()` peek vs `Allow()` CAS recovery
 - [[08 - GCRA Rate Limiter & Local Table]] — GCRA math, `gcra.lua`, IPv6 `/64` key extract, 64-shard pointer-free table
+- [[09 - Adaptive Concurrency (Vegas+AIMD)]] — Lock-free `TryAcquire`/`Observe`/`Release`, 64-bucket log histogram, Vegas queue estimate, `minRTTRing` rebase
 
 ## Quick Links to Repo Docs
 - `docs/ARCHITECTURE.md` — Stages S1–S7, metrics, timeouts, failure matrix

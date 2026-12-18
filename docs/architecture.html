@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">app/shutdown</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">middleware</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -50,10 +50,10 @@
             <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] inline-block"></span> Built &amp; Verified
           </span>
           <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (middleware)
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (breaker)
           </span>
           <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (breaker, ratelimit, adaptive)
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (ratelimit, adaptive)
           </span>
         </div>
         <div class="flex items-center gap-2 text-xs">
@@ -137,10 +137,17 @@
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
-            <div id="node-middleware" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
+            <div id="node-middleware" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
                 <div class="text-xs font-semibold">internal/middleware</div>
-                <div class="text-xs text-[var(--muted-foreground)]">recover, requestid, sampled accesslog</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Recover, RequestID, Sampled AccessLog</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
+            </div>
+            <div id="node-breaker" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/breaker</div>
+                <div class="text-xs text-[var(--muted-foreground)]">State pattern, CAS peek/recovery</div>
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] font-medium">Next</span>
             </div>
@@ -318,6 +325,20 @@
           </div>
         </div>
 
+        <!-- Package: internal/middleware -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">internal/middleware</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">Built</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">Recover(log) · RequestID · AccessLog(log, ratio)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Recover: catches panics → 500 + stack (re-panics ErrAbortHandler)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ RequestID: [A-Za-z0-9-_]{8,64} or 128-bit hex · echo + forward</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ AccessLog: JSON slog · 2xx 1% sampled · errors 100%</div>
+          </div>
+        </div>
+
         <!-- Package: internal/app -->
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -474,9 +495,15 @@
       },
       "node-middleware": {
         title: "Ingress Middleware (internal/middleware)",
+        badge: "Built · Fuzz + -race green",
+        desc: "HTTP decorators for S2: Recover catches panics (returning 500 + stack log), RequestID validates [A-Za-z0-9-_]{8,64} or generates a 128-bit hex ID (echoing and forwarding it), and AccessLog writes structured JSON slog records (100% of errors, sampled 2xx/3xx).",
+        files: "Files: internal/middleware/{recover,requestid,accesslog,middleware_test}.go"
+      },
+      "node-breaker": {
+        title: "Circuit Breaker (internal/breaker)",
         badge: "Next Up",
-        desc: "HTTP decorators for panic recovery (500 + log), X-Request-ID validation/generation, and sampled JSON slog access logs (2xx 1%, errors 100%).",
-        files: "Target: internal/middleware/"
+        desc: "Lock-free State pattern (Closed, Open, HalfOpen) with bucketed failure window, exponential cooldown + jitter, side-effect-free State() peek, and CAS Allow() recovery.",
+        files: "Target: internal/breaker/"
       },
       "node-mockbackend": {
         title: "Finite-Capacity Mock Backend (W1-03)",

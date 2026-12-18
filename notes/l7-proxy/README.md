@@ -15,6 +15,7 @@ Welcome to your **Obsidian learning vault** for `adaptive-l7-proxy`.
 - [[03 - Proxy Core (internal-proxy)]] — `NewTransport`, `Flight` CAS-once, `TrackedBody`, `MapError`
 - [[04 - Load Balancer & Pool]] — `Mask` (`uint64`), `P2C` (2 ns/op), `RoundRobin` (64B padded), `Pool.Eligible`/`Admit`
 - [[05 - Graceful Shutdown]] — `SIGTERM` drain state machine (`/readyz -> 503`, `pre_stop`, `h2 GOAWAY`, tracer flush)
+- [[06 - Ingress Middleware]] — `Recover`, `RequestID` validator/generator, sampled JSON `AccessLog`
 
 ## Quick Links to Repo Docs
 - `docs/ARCHITECTURE.md` — Stages S1–S7, metrics, timeouts, failure matrix

@@ -17,6 +17,7 @@ Welcome to your **Obsidian learning vault** for `adaptive-l7-proxy`.
 - [[05 - Graceful Shutdown]] — `SIGTERM` drain state machine (`/readyz -> 503`, `pre_stop`, `h2 GOAWAY`, tracer flush)
 - [[06 - Ingress Middleware]] — `Recover`, `RequestID` validator/generator, sampled JSON `AccessLog`
 - [[07 - Circuit Breaker]] — State pattern, 10-bucket window, `State()` peek vs `Allow()` CAS recovery
+- [[08 - GCRA Rate Limiter & Local Table]] — GCRA math, `gcra.lua`, IPv6 `/64` key extract, 64-shard pointer-free table
 
 ## Quick Links to Repo Docs
 - `docs/ARCHITECTURE.md` — Stages S1–S7, metrics, timeouts, failure matrix

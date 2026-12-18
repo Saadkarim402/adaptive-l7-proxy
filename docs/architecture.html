@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">upstream/health</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">ratelimit + local</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -104,10 +104,10 @@
             </div>
             <div id="node-ratelimit" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
-                <div class="text-xs font-semibold">internal/ratelimit</div>
-                <div class="text-xs text-[var(--muted-foreground)]">Limiter interface &amp; Decision</div>
+                <div class="text-xs font-semibold">internal/ratelimit &amp; local</div>
+                <div class="text-xs text-[var(--muted-foreground)]">GCRA Lua + 64-shard pointer-free table</div>
               </div>
-              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">W1-01</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
             <div id="node-server" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
@@ -431,9 +431,10 @@
             <div class="text-[var(--muted-foreground)] pl-2">├─ NowNano() int64</div>
             <div class="text-[var(--muted-foreground)] pl-2">├─ Real { start time.Time }</div>
             <div class="text-[var(--muted-foreground)] pl-2">└─ Fake { ns atomic.Int64 } · Advance(d) · Set(ns)</div>
-            <div class="text-[var(--primary)] pt-1">ratelimit.Limiter interface</div>
-            <div class="text-[var(--muted-foreground)] pl-2">├─ Allow(ctx, Request{Key, Cost}) (Decision, error)</div>
-            <div class="text-[var(--muted-foreground)] pl-2">└─ Source ∈ {Redis, Local, FailOpen, FailClosed}</div>
+            <div class="text-[var(--primary)] pt-1">ratelimit (GCRA Lua) &amp; local.Table</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Policy.ToGCRA(div) · KeyExtract (IPv6 /64, trusted XFF)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ scripts/gcra.lua (atomic Redis TIME + PX TTL)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ local.Table: 64 padded shards, 16B slots, min-TAT evict (0 allocs)</div>
           </div>
         </div>
 
@@ -479,10 +480,10 @@
         files: "Files: internal/clock/clock.go · internal/clock/clock_test.go"
       },
       "node-ratelimit": {
-        title: "Rate Limiter Core Contract (W1-01)",
-        badge: "Built (Interface)",
-        desc: "Defines the Limiter Strategy interface, Decision, Request, and Source types. Protected by depguard so it stays pure Go (no Redis, Prometheus, or net/http imports).",
-        files: "Files: internal/ratelimit/limiter.go"
+        title: "GCRA Rate Limiter & Sharded Local Table (internal/ratelimit)",
+        badge: "Built · 0 allocs/op · Fuzz green",
+        desc: "Pure stdlib + clock GCRA engine: Policy.ToGCRA(divisor), Registry, embedded scripts/gcra.lua, KeyExtract (IPv6 /64 grouping, trusted XFF, brace sanitization), and 64-shard pointer-free open-addressed local Table with min-TAT eviction.",
+        files: "Files: internal/ratelimit/{limiter,policy,algorithm,gcra,keyextract}.go · scripts/gcra.lua · local/{table,limiter}.go"
       },
       "node-server": {
         title: "Dual-Stack TLS & Admin Server (W1-04)",

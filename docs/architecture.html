@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">resilient + redisstore</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">telemetry (Prom + Jaeger)</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -113,6 +113,13 @@
               <div>
                 <div class="text-xs font-semibold">internal/adaptive</div>
                 <div class="text-xs text-[var(--muted-foreground)]">Vegas+AIMD + 64-bucket log histogram</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
+            </div>
+            <div id="node-telemetry" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/telemetry</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Prometheus proxy_* + OTel Jaeger</div>
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
@@ -501,6 +508,12 @@
         badge: "Built · 0 allocs/op · Pure stdlib+clock",
         desc: "Lock-free TryAcquire/Observe/Release hot path backed by a 64-bucket log-scale atomic histogram (p50 within ±12%), Vegas+AIMD Little's Law queue estimator with app-limited hold, and minRTTRing floor rebasing.",
         files: "Files: internal/adaptive/{limiter,histogram,algorithm,vegas,aimd,minrtt}.go"
+      },
+      "node-telemetry": {
+        title: "Telemetry: Prometheus & OpenTelemetry Jaeger (internal/telemetry)",
+        badge: "Built · Isolated Registry · OTLP gRPC",
+        desc: "Implements ratelimit.Observer and breaker.Observer over an isolated prometheus.Registry exposing all proxy_* RED, overhead, rate-limit, adaptive, and breaker metrics at /metrics, plus OTel W3C TraceContext + OTLP gRPC exporter to Jaeger (:4317).",
+        files: "Files: internal/telemetry/{metrics,tracing,telemetry_test}.go"
       },
       "node-server": {
         title: "Dual-Stack TLS & Admin Server (W1-04)",

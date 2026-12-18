@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">adaptive (Vegas+AIMD)</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">resilient + redisstore</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -104,8 +104,8 @@
             </div>
             <div id="node-ratelimit" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
-                <div class="text-xs font-semibold">internal/ratelimit &amp; local</div>
-                <div class="text-xs text-[var(--muted-foreground)]">GCRA Lua + 64-shard pointer-free table</div>
+                <div class="text-xs font-semibold">internal/ratelimit &amp; redisstore</div>
+                <div class="text-xs text-[var(--muted-foreground)]">Resilient (5ms + breaker + bulkhead) + local Table</div>
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
@@ -491,10 +491,10 @@
         files: "Files: internal/clock/clock.go · internal/clock/clock_test.go"
       },
       "node-ratelimit": {
-        title: "GCRA Rate Limiter & Sharded Local Table (internal/ratelimit)",
-        badge: "Built · 0 allocs/op · Fuzz green",
-        desc: "Pure stdlib + clock GCRA engine: Policy.ToGCRA(divisor), Registry, embedded scripts/gcra.lua, KeyExtract (IPv6 /64 grouping, trusted XFF, brace sanitization), and 64-shard pointer-free open-addressed local Table with min-TAT eviction.",
-        files: "Files: internal/ratelimit/{limiter,policy,algorithm,gcra,keyextract}.go · scripts/gcra.lua · local/{table,limiter}.go"
+        title: "Resilient Distributed GCRA Rate Limiter (ratelimit + redisstore + local)",
+        badge: "Built · miniredis + 0 allocs/op local",
+        desc: "Resilient decorator wraps RedisLimiter (go-redis v9 EVALSHA -> NOSCRIPT -> SCRIPT LOAD) with a dedicated Redis Breaker, 512-cap bulkhead, and 5ms Read/Write/Pool/Ctx timeout, falling back to the 64-shard local Table or FailOpen/FailClosed.",
+        files: "Files: internal/ratelimit/{limiter,policy,algorithm,gcra,keyextract,redislimiter,resilient}.go · redisstore/runner.go · local/{table,limiter}.go"
       },
       "node-adaptive": {
         title: "Adaptive Concurrency Limiter (internal/adaptive)",

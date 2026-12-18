@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">telemetry (Prom + Jaeger)</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">S1→S7 Wired + SIGHUP</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -146,8 +146,8 @@
             </div>
             <div id="node-shutdown" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
-                <div class="text-xs font-semibold">internal/app/shutdown</div>
-                <div class="text-xs text-[var(--muted-foreground)]">SIGTERM drain, /readyz 503, tracer flush</div>
+                <div class="text-xs font-semibold">internal/app (wire + shutdown)</div>
+                <div class="text-xs text-[var(--muted-foreground)]">S1→S7 pipeline, SIGHUP reload, SIGTERM drain</div>
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>

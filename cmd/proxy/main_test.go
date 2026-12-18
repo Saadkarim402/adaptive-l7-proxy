@@ -2,8 +2,8 @@ package main
 
 import "testing"
 
-func TestRun(t *testing.T) {
-	if err := run(); err != nil {
-		t.Fatalf("run failed: %v", err)
+func TestRunMissingConfig(t *testing.T) {
+	if err := run("nonexistent-config.yaml"); err == nil {
+		t.Fatal("expected error for missing config file")
 	}
 }

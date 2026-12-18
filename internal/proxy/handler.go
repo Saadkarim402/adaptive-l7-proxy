@@ -8,6 +8,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"sync/atomic"
+	"time"
 
 	"github.com/Saadkarim402/adaptive-l7-proxy/internal/config"
 )
@@ -99,22 +100,30 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, h.maxBodyBytes)
 	}
 
-	backendURL := route.Upstream.Backends[0]
-	rp, ok := h.proxies[backendURL]
-	if !ok {
-		http.Error(w, "no backend proxy", http.StatusBadGateway)
-		return
-	}
-
 	var releaseFn func()
 	if h.flightHook != nil {
 		releaseFn = h.flightHook()
 	}
-	f := NewFlight(releaseFn)
+	h.Forward(w, r, route.Upstream.Backends[0], route.Upstream.Transport.RequestTimeout, releaseFn)
+}
+
+// Forward enforces maxBodyBytes, attaches a Flight + TrackedBody calling onRelease once,
+// and forwards the request to backendURL.
+func (h *Handler) Forward(w http.ResponseWriter, r *http.Request, backendURL string, reqTimeout time.Duration, onRelease func()) {
+	rp, ok := h.proxies[backendURL]
+	if !ok {
+		if onRelease != nil {
+			onRelease()
+		}
+		http.Error(w, "no backend proxy", http.StatusBadGateway)
+		return
+	}
+
+	f := NewFlight(onRelease)
 	defer f.Release()
 
 	ctx := withFlight(r.Context(), f)
-	if reqTimeout := route.Upstream.Transport.RequestTimeout; reqTimeout > 0 {
+	if reqTimeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, reqTimeout)
 		defer cancel()

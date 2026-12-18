@@ -1,70 +1,65 @@
 # adaptive-l7-proxy
 
-An **Adaptive L7 Reverse Proxy & Distributed Rate Limiter** written in Go, designed for bounded tail latency, zero-allocation hot-path routing, and graceful degradation when dependencies fail.
+A high-performance, self-protecting **Adaptive L7 Reverse Proxy & Distributed Rate Limiter** written in Go. It is engineered for bounded tail latency, zero-allocation hot-path routing, and graceful degradation under traffic spikes, slow backends, and dependency outages.
 
-## Architecture Overview
+## Core Functionality
 
-Every incoming HTTPS/HTTP request flows through a deterministic 7-stage pipeline (`S1 -> S7`), separating lock-free **data-plane** hot paths from background **control-plane** loops:
+- **Dual-Stack TLS & Streaming Reverse Proxy:** Separate IPv4 (`tcp4`) and IPv6 (`tcp6`, `IPV6_V6ONLY=1`) listeners with TLS 1.2/1.3, HTTP/2 ALPN, atomic certificate hot-reload, zero-buffer streaming (`FlushInterval = -1`), and CAS-once permit tracking (`Flight` + `TrackedBody`).
+- **Load Balancing & Active Health Checking:** Power-of-Two-Choices (`P2C`) and cache-line-padded `RoundRobin` over a `uint64` eligibility bitmask (`0 allocs/op`), paired with jittered active HTTP health probes.
+- **Per-Backend Circuit Breakers:** Lock-free 10-bucket sliding-window breakers (`Closed` → `Open` → `HalfOpen`) with exponential backoff + jitter and non-mutating `State()` peeks.
+- **Distributed GCRA Rate Limiter + Local Fallback:** Atomic Redis Lua (`EVALSHA` with `NOSCRIPT` recovery) bounded by a circuit breaker, `512`-cap bulkhead, and `5ms` timeout (`Read`/`Write`/`Pool`/ctx), seamlessly falling back to a 64-shard pointer-free local table (`0 allocs/op`) when Redis degrades.
+- **Adaptive Concurrency Control (Vegas+AIMD):** Lock-free `TryAcquire`/`Release` hot path with a 64-bucket log-scale RTT histogram (`0 allocs/op`) estimating backend queue depth via Little's Law (`q = L · (1 - minRTT / RTT)`) to shed excess load before backend queues explode.
+- **Zero-Downtime Operations:** `SIGHUP` atomic configuration hot-reload, `SIGTERM` graceful draining (`/readyz → 503`, `pre_stop`, HTTP/2 `GOAWAY`), Prometheus `proxy_*` metrics (`/metrics` on `:9102`), and OpenTelemetry Jaeger tracing (`:4317`).
 
-```
-Client (TLS 1.2/1.3, h2 / h1.1)
-  │
-  ▼
-[S1] Ingress Server & Middleware
-     ├─ Dual-stack tcp4 + tcp6 listeners (IPV6_V6ONLY=1), atomic TLS cert hot-reload
-     └─ Recover (panic -> 500) -> RequestID (128-bit trace ID) -> Sampled AccessLog
-  │
-  ▼
-[S2] Route Match & Body Cap
-     └─ Atomic immutable Snapshot (zero-lock lookup), 10 MiB body limit
-  │
-  ▼
-[S3] Adaptive Concurrency Limiter (Vegas+AIMD)
-     └─ Lock-free TryAcquire() CAS (0 allocs/op) + 64-bucket log RTT histogram
-  │
-  ▼
-[S4] Distributed GCRA Rate Limiter + Local Fallback
-     ├─ Primary: Redis Lua (EVALSHA) bounded by breaker + 512-cap bulkhead + 5ms timeout
-     └─ Fallback: 64-shard pointer-free local Table (min-TAT eviction, 0 allocs/op)
-  │
-  ▼
-[S5] Upstream Pool & Load Balancer
-     ├─ Pool.Eligible() peeks Circuit Breaker State() != Open + Health Status
-     └─ P2C (Power-of-Two-Choices, inflight comparison) or 64B-padded RoundRobin
-  │
-  ▼
-[S6] ReverseProxy Forwarding Core
-     ├─ Streaming FlushInterval=-1, Flight + TrackedBody CAS-once permit release
-     └─ Error mapping (499 / 502 / 504)
-  │
-  ▼
-[S7] Telemetry & Graceful Shutdown
-     ├─ Isolated Admin Server (:9102): /healthz, /readyz, /metrics (Prometheus proxy_*)
-     └─ SIGTERM drain: /readyz -> 503, pre_stop wait, h1 close / h2 GOAWAY
+## Architecture
+
+```mermaid
+flowchart LR
+    C["Client (HTTPS h2 / h1.1)"] --> S1["S1: Dual-Stack TLS + Middleware<br/>Recover · RequestID · AccessLog"]
+    S1 --> S2["S2: Atomic Snapshot Route Match<br/>+ 10 MiB Body Cap"]
+    S2 --> S3["S3: Adaptive Concurrency<br/>Vegas+AIMD · 64-Bucket Log Hist"]
+    S3 -->|Shed| R503["503 X-Proxy-Reason: adaptive_limit"]
+    S3 --> S4["S4: Distributed GCRA Rate Limiter"]
+    S4 -->|Primary 5ms + Breaker + Bulkhead| REDIS[("Redis 7.2<br/>EVALSHA gcra.lua")]
+    S4 -->|Outage Fallback| LOCAL["64-Shard Local Table<br/>min-TAT Eviction"]
+    S4 -->|Deny| R429["429 X-Proxy-Reason: rate_limited"]
+    S4 --> S5["S5: Upstream Pool + P2C / RR<br/>Breaker.Allow() + Health"]
+    S5 --> S6["S6: Streaming ReverseProxy<br/>Flight + TrackedBody CAS Release"]
+    S6 --> BE["Backend Cluster"]
+
+    subgraph Control["Control Plane (Background)"]
+        HC["Active Health Checker (±20% Jitter)"] --> S5
+        VL["Adaptive 4 Hz Tick Loop"] --> S3
+        HUP["SIGHUP Atomic Snapshot Reload"] --> S2
+        ADM["Admin :9102 (/healthz, /readyz, /metrics)"] --> PROM["Prometheus"]
+        OTEL["OTel Batcher"] --> JAEGER["Jaeger :4317"]
+    end
 ```
 
-## Implemented Packages
+## Benchmarks
 
-| Package | Responsibility | Status |
-| :--- | :--- | :--- |
-| `internal/clock` | Monotonic `Real` and deterministic `Fake` clock | Built |
-| `internal/config` | YAML parser, strict field validator, immutable atomic `Snapshot` | Built |
-| `cmd/mockbackend` | Finite-capacity M/G/c backend simulator for load & chaos testing | Built |
-| `internal/server` | Dual-stack `tcp4`/`tcp6` TLS server + isolated `:9102` Admin server | Built |
-| `internal/proxy` | Streaming `ReverseProxy`, `Flight` + `TrackedBody` CAS-once release | Built |
-| `internal/balancer` | Pure stdlib `Mask`, `P2C`, and 64B-padded `RoundRobin` (`0 allocs/op`) | Built |
-| `internal/app` | `SIGTERM` graceful shutdown state machine (`shutdown.go`) | Built |
-| `internal/middleware` | `Recover`, `RequestID`, and sampled JSON `AccessLog` | Built |
-| `internal/breaker` | Sliding 10-bucket circuit breaker with `State()` peek & `Allow()` CAS | Built |
-| `internal/upstream` | `Pool` (`Eligible`/`Admit`) + `health.Checker` active jittered probing | Built |
-| `internal/ratelimit` | GCRA math, `gcra.lua`, `RedisLimiter`, `Resilient` decorator, `local.Table` | Built |
-| `internal/ratelimit/redisstore` | `go-redis/v9` `ScriptRunner` (`EVALSHA` -> `NOSCRIPT` -> `SCRIPT LOAD`) | Built |
-| `internal/adaptive` | `VegasAIMD`, `AIMD`, `minRTTRing`, 64-bucket log histogram (`0 allocs/op`) | Built |
-| `internal/telemetry` | Prometheus `proxy_*` metrics & OpenTelemetry Jaeger (`:4317`) tracing | Planned |
-| `internal/app/wire.go` | Full `S1 -> S7` wiring & `SIGHUP` config hot-reload | Planned |
-| `deploy/`, `loadtest/`, `test/chaos/` | Docker Compose stack, `B0–B7` benchmarks, `E1–E4` chaos suite | Planned |
+Open-loop load benchmarks (`B0–B7` against `cmd/mockbackend` using constant-arrival-rate generators to avoid coordinated omission) will be published here once the benchmark suite is executed.
 
-## Engineering Guardrails
-- **Dependency Isolation (`depguard`):** Core packages (`ratelimit`, `adaptive`, `breaker`, `balancer`) import Go stdlib + `internal/clock` only.
-- **Verification Gate:** `make lint test race` (`golangci-lint`, unit tests, and `-race` detector) must pass with zero issues before moving between components.
-- **Docs & Learning Vault:** Living interactive architecture diagram in [`docs/architecture.html`](docs/architecture.html) and component Mermaid notes in [`notes/l7-proxy/`](notes/l7-proxy/README.md).
+| Benchmark | Scenario | Offered RPS | 2xx p50 | 2xx p99 | Shed / 429 % | Notes |
+| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| `B0` | Baseline direct to mockbackend | — | — | — | — | *Pending run* |
+| `B1` | Proxy passthrough (knee discovery) | — | — | — | — | *Pending run* |
+| `B2` | P2C vs RoundRobin under heterogenous load | — | — | — | — | *Pending run* |
+| `B3` | Distributed GCRA (Redis healthy) | — | — | — | — | *Pending run* |
+| `B4` | Redis outage → 64-shard local fallback | — | — | — | — | *Pending run* |
+| `B5` | 5x backend slowdown (Adaptive ON vs OFF) | — | — | — | — | *Pending run* |
+| `B6` | Backend crash → Circuit Breaker isolation | — | — | — | — | *Pending run* |
+| `B7` | `SIGTERM` rolling drain (zero dropped 2xx) | — | — | — | — | *Pending run* |
+
+## Quick Start
+
+```bash
+# Generate local dev TLS certs
+go run ./scripts/gencerts
+
+# Run linter, unit tests, and race detector
+make lint test race
+
+# Start the proxy
+go run ./cmd/proxy -config configs/proxy.example.yaml
+```

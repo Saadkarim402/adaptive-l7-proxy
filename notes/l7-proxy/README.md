@@ -21,6 +21,7 @@ Welcome to your **Obsidian learning vault** for `adaptive-l7-proxy`.
 - [[09 - Adaptive Concurrency (Vegas+AIMD)]] — Lock-free `TryAcquire`/`Observe`/`Release`, 64-bucket log histogram, Vegas queue estimate, `minRTTRing` rebase
 - [[10 - Resilient Redis Rate Limiter]] — `RedisLimiter`, `go-redis/v9` `EVALSHA`/`NOSCRIPT`, `Resilient` (breaker + 512 bulkhead + 5ms cap + local fallback)
 - [[11 - Telemetry (Prometheus & Jaeger)]] — Isolated `proxy_*` Prometheus registry, `Observer` adapters, OTel gRPC Jaeger `:4317`
+- [[12 - Full Pipeline & Hot Reload]] — `app.BuildRuntime` (`S1 -> S7` wiring), `cmd/proxy/main.go`, `SIGHUP` atomic `Snapshot` swap
 
 ## Quick Links to Repo Docs
 - `docs/ARCHITECTURE.md` — Stages S1–S7, metrics, timeouts, failure matrix

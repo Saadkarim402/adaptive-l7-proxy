@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">middleware</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">breaker</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -50,10 +50,10 @@
             <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] inline-block"></span> Built &amp; Verified
           </span>
           <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (breaker)
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (ratelimit + health)
           </span>
           <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (ratelimit, adaptive)
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (adaptive, telemetry)
           </span>
         </div>
         <div class="flex items-center gap-2 text-xs">
@@ -144,12 +144,12 @@
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
-            <div id="node-breaker" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
+            <div id="node-breaker" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
                 <div class="text-xs font-semibold">internal/breaker</div>
-                <div class="text-xs text-[var(--muted-foreground)]">State pattern, CAS peek/recovery</div>
+                <div class="text-xs text-[var(--muted-foreground)]">State pattern, CAS peek/recovery, 0 allocs</div>
               </div>
-              <span class="text-xs px-2 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] font-medium">Next</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
           </div>
         </div>
@@ -322,6 +322,20 @@
             <div class="text-[var(--primary)] pt-1">Server (http.Server{IdleTimeout: 60s})</div>
             <div class="text-[var(--muted-foreground)] pl-2">├─ GET /ping, /healthz, /slow?ms=N, /work, /metrics</div>
             <div class="text-[var(--muted-foreground)] pl-2">└─ GET/POST /admin/config, POST /admin/crash</div>
+          </div>
+        </div>
+
+        <!-- Package: internal/breaker -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">internal/breaker</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">0 allocs/op</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">State() · Allow() · Record(ok) · Cancel()</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Closed: 10-bucket window + ConsecFailures / FailureRatio trip</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Open: State() peeks HalfOpen after OpenFor (0 writes)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ HalfOpen: Allow() CAS Open→HalfOpen + probes cap + 2× backoff</div>
           </div>
         </div>
 
@@ -501,9 +515,9 @@
       },
       "node-breaker": {
         title: "Circuit Breaker (internal/breaker)",
-        badge: "Next Up",
-        desc: "Lock-free State pattern (Closed, Open, HalfOpen) with bucketed failure window, exponential cooldown + jitter, side-effect-free State() peek, and CAS Allow() recovery.",
-        files: "Target: internal/breaker/"
+        badge: "Built · 0 allocs/op · CAS-verified",
+        desc: "Lock-free State pattern (Closed, Open, HalfOpen) with 10-bucket sliding window, exponential cooldown + jitter, pure side-effect-free State() peek, and CAS Allow() recovery (0 allocs/op).",
+        files: "Files: internal/breaker/{breaker,state,window,breaker_test}.go"
       },
       "node-mockbackend": {
         title: "Finite-Capacity Mock Backend (W1-03)",

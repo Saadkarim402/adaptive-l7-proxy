@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">breaker</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">upstream/health</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -126,7 +126,7 @@
             <div id="node-balancer" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
                 <div class="text-xs font-semibold">internal/balancer &amp; upstream</div>
-                <div class="text-xs text-[var(--muted-foreground)]">Mask (uint64), P2C, RR, Pool.Admit</div>
+                <div class="text-xs text-[var(--muted-foreground)]">P2C, RR, Pool + Breaker + Health</div>
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
@@ -378,9 +378,10 @@
             <div class="text-[var(--primary)]">Mask (uint64) · View · Balancer iface</div>
             <div class="text-[var(--muted-foreground)] pl-2">├─ RoundRobin: 64B padded cursor, cursor % count</div>
             <div class="text-[var(--muted-foreground)] pl-2">└─ P2C: math/rand/v2 2 distinct bits → lower Load() (2 ns/op)</div>
-            <div class="text-[var(--primary)] pt-1">upstream.Pool &amp; Backend</div>
-            <div class="text-[var(--muted-foreground)] pl-2">├─ Eligible(): Healthy &amp;&amp; Inflight &lt; MaxLimit (12.8 ns/op)</div>
-            <div class="text-[var(--muted-foreground)] pl-2">└─ Admit(mask): Pick → TryAcquire CAS → Clear &amp; retry on race</div>
+            <div class="text-[var(--primary)] pt-1">upstream.Pool, Backend &amp; health.Checker</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Eligible(): Healthy &amp;&amp; Breaker.State()!=Open &amp;&amp; Inflight&lt;MaxLimit</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ Admit(mask): TryAcquire → Breaker.Allow() (rollback on refusal)</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ health.Checker: ±20% jittered GET /healthz, ctx stop (goleak)</div>
           </div>
         </div>
 
@@ -496,10 +497,10 @@
         files: "Files: internal/proxy/{transport,forward,handler,proxy_test}.go"
       },
       "node-balancer": {
-        title: "Load Balancer & Upstream Pool (balancer + upstream)",
-        badge: "Built · 0 allocs/op (P2C 2ns/op)",
-        desc: "Pure stdlib balancer with uint64 Mask (<=64 backends), 64B cache-line-padded RoundRobin (fair across sparse masks), and P2C (Power of Two Choices via lock-free math/rand/v2). upstream.Pool implements View, zero-side-effect Eligible(), and CAS Admit().",
-        files: "Files: internal/balancer/{balancer,roundrobin,p2c,balancer_test}.go · internal/upstream/{pool,pool_test}.go"
+        title: "Load Balancer, Pool & Active Health (balancer + upstream + health)",
+        badge: "Built · 0 allocs/op · goleak green",
+        desc: "Pure stdlib balancer (Mask, RoundRobin, P2C) wired into upstream.Pool.Eligible() (peeks Breaker.State() != Open without consuming probes) and Pool.Admit() (TryAcquire -> Breaker.Allow() with rollback on refusal), plus active jittered health.Checker.",
+        files: "Files: internal/balancer/*.go · internal/upstream/pool*.go · internal/upstream/health/checker*.go"
       },
       "node-shutdown": {
         title: "Graceful Shutdown State Machine (internal/app)",

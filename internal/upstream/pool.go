@@ -6,15 +6,16 @@ import (
 	"sync/atomic"
 
 	"github.com/Saadkarim402/adaptive-l7-proxy/internal/balancer"
+	"github.com/Saadkarim402/adaptive-l7-proxy/internal/breaker"
 )
 
-// Backend represents a single upstream server with atomic health and concurrency state.
-// In later components, Breaker and adaptive.Limiter plug into these fields.
+// Backend represents a single upstream server with atomic health, breaker, and concurrency state.
 type Backend struct {
 	ID       string
 	URL      *url.URL
 	Proxy    *httputil.ReverseProxy
 	Healthy  atomic.Bool
+	Breaker  *breaker.Breaker
 	Inflight atomic.Int64
 	MaxLimit atomic.Int64 // 0 means unlimited until adaptive.Limiter is wired
 }
@@ -59,12 +60,15 @@ func (p *Pool) Load(i int) int64 {
 	return p.Backends[i].Inflight.Load()
 }
 
-// Eligible returns a bitmask of backends that are healthy and below their concurrency limit.
-// Pure peek with zero side effects (S4).
+// Eligible returns a bitmask of backends that are healthy, not Open (or cooled down
+// enough to peek HalfOpen), and below their concurrency limit. Zero side effects (S4).
 func (p *Pool) Eligible() balancer.Mask {
 	var m balancer.Mask
 	for i, b := range p.Backends {
 		if !b.Healthy.Load() {
+			continue
+		}
+		if b.Breaker != nil && b.Breaker.State() == breaker.Open {
 			continue
 		}
 		limit := b.MaxLimit.Load()
@@ -76,8 +80,9 @@ func (p *Pool) Eligible() balancer.Mask {
 	return m
 }
 
-// Admit selects an eligible backend using Balancer.Pick and atomically acquires a permit (S6).
-// If acquisition fails due to a concurrent race, it clears that bit and retries.
+// Admit selects an eligible backend using Balancer.Pick and acquires:
+//  1. Limiter permit (cheap, reversible)
+//  2. Breaker slot (performs Open->HalfOpen CAS; rolls back limiter on refusal)
 func (p *Pool) Admit(m balancer.Mask) (*Backend, bool) {
 	for m != 0 {
 		i, ok := p.Balancer.Pick(p, m)
@@ -86,6 +91,11 @@ func (p *Pool) Admit(m balancer.Mask) (*Backend, bool) {
 		}
 		b := p.Backends[i]
 		if !b.TryAcquire() {
+			m = m.Clear(i)
+			continue
+		}
+		if b.Breaker != nil && !b.Breaker.Allow() {
+			b.Release()
 			m = m.Clear(i)
 			continue
 		}

@@ -6,7 +6,7 @@ Back to [[README]] · Related: [[01 - System Overview]] · [[03 - Proxy Core (in
 
 ```mermaid
 flowchart TD
-    S4["S4: Pool.Eligible()<br/>Pure peek, 0 side effects"] --> Check{"For each backend i:<br/>Healthy && Inflight < MaxLimit?"}
+    S4["S4: Pool.Eligible()<br/>Pure peek, 0 side effects"] --> Check{"For each backend i:<br/>Healthy && Breaker.State()!=Open && Inflight < MaxLimit?"}
     Check -->|Yes| Set["mask = mask.Set(i)"]
     Check -->|No| Skip["skip bit i"]
     Set --> Empty{"mask == 0?"}
@@ -14,9 +14,10 @@ flowchart TD
     Empty -->|No| S6["S6: Pool.Admit(mask)"]
 
     S6 --> Pick["Balancer.Pick(pool, mask)<br/>(P2C or RoundRobin)"]
-    Pick --> Acq["b.TryAcquire() CAS"]
-    Acq -->|Won CAS| Fwd["Return *Backend -> S7 Forward"]
-    Acq -->|Lost race| Clear["mask = mask.Clear(i)<br/>Loop & re-Pick"]
+    Pick --> Acq["1. b.TryAcquire() CAS<br/>2. b.Breaker.Allow()"]
+    Acq -->|Both OK| Fwd["Return *Backend -> S7 Forward"]
+    Acq -->|Breaker refused| Rollback["b.Release() rollback<br/>mask = mask.Clear(i)"]
+    Rollback --> Pick
 ```
 
 ## P2C vs. Round-Robin

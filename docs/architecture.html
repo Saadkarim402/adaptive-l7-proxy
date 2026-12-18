@@ -23,7 +23,7 @@
       <div>
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-semibold tracking-tight">Adaptive L7 Proxy — Living Architecture</h1>
-          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">balancer + upstream</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-mono">app/shutdown</span>
         </div>
         <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
           Single living diagram updated after every ticket. Switch between System Map, HLD, and LLD.
@@ -50,7 +50,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] inline-block"></span> Built &amp; Verified
           </span>
           <span class="flex items-center gap-1.5">
-            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (shutdown + middleware)
+            <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span> Next Up (middleware)
           </span>
           <span class="flex items-center gap-1.5">
             <span class="w-2.5 h-2.5 rounded-full bg-[var(--muted-foreground)] opacity-50 inline-block"></span> Upcoming (breaker, ratelimit, adaptive)
@@ -130,10 +130,17 @@
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
             </div>
-            <div id="node-shutdown" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
+            <div id="node-shutdown" data-status="built" class="node-card bg-[var(--background)] border border-[var(--border)] rounded-md p-2.5 flex items-center justify-between">
               <div>
-                <div class="text-xs font-semibold">internal/app/shutdown &amp; middleware</div>
-                <div class="text-xs text-[var(--muted-foreground)]">SIGTERM drain, recover, requestid, log</div>
+                <div class="text-xs font-semibold">internal/app/shutdown</div>
+                <div class="text-xs text-[var(--muted-foreground)]">SIGTERM drain, /readyz 503, tracer flush</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Built</span>
+            </div>
+            <div id="node-middleware" data-status="next" class="node-card bg-[var(--background)] border border-[var(--warning)]/60 rounded-md p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold">internal/middleware</div>
+                <div class="text-xs text-[var(--muted-foreground)]">recover, requestid, sampled accesslog</div>
               </div>
               <span class="text-xs px-2 py-0.5 rounded bg-[var(--warning)]/15 text-[var(--warning)] font-medium">Next</span>
             </div>
@@ -311,6 +318,21 @@
           </div>
         </div>
 
+        <!-- Package: internal/app -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-sm font-semibold">internal/app/shutdown</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)]">Built</span>
+          </div>
+          <div class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] rounded p-3 space-y-1.5 overflow-x-auto">
+            <div class="text-[var(--primary)]">Drain(cfg ShutdownConfig, deps ShutdownDeps, sigCh) error</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ 1. Admin.SetReady(false) → /readyz 503</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ 2. waitPreStop (5s) · 2nd signal → ErrImmediateExit</div>
+            <div class="text-[var(--muted-foreground)] pl-2">├─ 3. Data.Shutdown(30s) → Close() + OnForced on timeout</div>
+            <div class="text-[var(--muted-foreground)] pl-2">└─ 4. CancelLoops → Tracer.Shutdown(5s) → Store.Close → Admin</div>
+          </div>
+        </div>
+
         <!-- Package: internal/balancer & internal/upstream -->
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -445,10 +467,16 @@
         files: "Files: internal/balancer/{balancer,roundrobin,p2c,balancer_test}.go · internal/upstream/{pool,pool_test}.go"
       },
       "node-shutdown": {
-        title: "Graceful Shutdown & Middleware",
+        title: "Graceful Shutdown State Machine (internal/app)",
+        badge: "Built · goleak + h1/h2 verified",
+        desc: "Flips /readyz -> 503, waits pre_stop for LB deregistration, drains active HTTP/1.1 (Connection: close) and HTTP/2 (GOAWAY) requests via Server.Shutdown, force-closes on timeout, cancels background loops, flushes TracerProvider, closes Redis, and aborts immediately on a second SIGTERM.",
+        files: "Files: internal/app/{shutdown,shutdown_test}.go"
+      },
+      "node-middleware": {
+        title: "Ingress Middleware (internal/middleware)",
         badge: "Next Up",
-        desc: "SIGTERM drain state machine (/readyz -> 503 -> pre_stop -> Server.Shutdown -> h2 GOAWAY / h1 Connection: close) plus recover, requestid, and sampled JSON accesslog middleware.",
-        files: "Target: internal/app/shutdown.go · internal/middleware/"
+        desc: "HTTP decorators for panic recovery (500 + log), X-Request-ID validation/generation, and sampled JSON slog access logs (2xx 1%, errors 100%).",
+        files: "Target: internal/middleware/"
       },
       "node-mockbackend": {
         title: "Finite-Capacity Mock Backend (W1-03)",

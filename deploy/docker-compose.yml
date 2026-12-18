@@ -1,0 +1,128 @@
+networks:
+  proxy_net:
+    driver: bridge
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: "172.28.0.0/16"
+        - subnet: "fd00:b01a::/64"
+
+services:
+  haproxy:
+    image: haproxy:3.0-alpine
+    profiles: ["core"]
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      - proxy-1
+      - proxy-2
+    networks:
+      - proxy_net
+
+  proxy-1:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    profiles: ["core"]
+    command: ["-config", "/etc/proxy/compose.yaml"]
+    stop_grace_period: 45s
+    environment:
+      GOMAXPROCS: "2"
+      GOMEMLIMIT: "400MiB"
+    volumes:
+      - ../configs/compose.yaml:/etc/proxy/compose.yaml:ro
+      - ../certs:/etc/proxy/certs:ro
+    depends_on:
+      - redis
+      - backend-1
+      - backend-2
+      - backend-3
+    networks:
+      - proxy_net
+
+  proxy-2:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    profiles: ["core"]
+    command: ["-config", "/etc/proxy/compose.yaml"]
+    stop_grace_period: 45s
+    environment:
+      GOMAXPROCS: "2"
+      GOMEMLIMIT: "400MiB"
+    volumes:
+      - ../configs/compose.yaml:/etc/proxy/compose.yaml:ro
+      - ../certs:/etc/proxy/certs:ro
+    depends_on:
+      - redis
+      - backend-1
+      - backend-2
+      - backend-3
+    networks:
+      - proxy_net
+
+  backend-1:
+    build:
+      context: ..
+      dockerfile: Dockerfile.mockbackend
+    profiles: ["core"]
+    command: ["-listen", ":8081", "-admin", ":9081", "-mode", "capacity", "-workers", "32", "-service-ms", "20"]
+    networks:
+      - proxy_net
+
+  backend-2:
+    build:
+      context: ..
+      dockerfile: Dockerfile.mockbackend
+    profiles: ["core"]
+    command: ["-listen", ":8081", "-admin", ":9081", "-mode", "capacity", "-workers", "32", "-service-ms", "20"]
+    networks:
+      - proxy_net
+
+  backend-3:
+    build:
+      context: ..
+      dockerfile: Dockerfile.mockbackend
+    profiles: ["core"]
+    command: ["-listen", ":8081", "-admin", ":9081", "-mode", "capacity", "-workers", "32", "-service-ms", "20"]
+    networks:
+      - proxy_net
+
+  redis:
+    image: redis:7.2-alpine
+    profiles: ["core"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb"]
+    networks:
+      - proxy_net
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    profiles: ["chaos"]
+    ports:
+      - "8474:8474"
+      - "16379:16379"
+    depends_on:
+      - redis
+    networks:
+      - proxy_net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["obs"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - proxy_net
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.60
+    profiles: ["obs"]
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+    networks:
+      - proxy_net

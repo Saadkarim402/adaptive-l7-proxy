@@ -1,0 +1,102 @@
+listen:
+  https: ":8443"
+  admin: ":9102"
+
+tls:
+  cert_file: "/etc/proxy/certs/dev.crt"
+  key_file: "/etc/proxy/certs/dev.key"
+  min_version: "1.2"
+
+timeouts:
+  read_header: 5s
+  read: 30s
+  write: 30s
+  idle: 120s
+  pre_stop: 5s
+  drain: 30s
+
+upstreams:
+  - name: core
+    scheme: http
+    balancer: least_conn
+    backends:
+      - "http://backend-1:8081"
+      - "http://backend-2:8081"
+      - "http://backend-3:8081"
+    transport:
+      dial_timeout: 500ms
+      response_header_timeout: 5s
+      request_timeout: 10s
+      idle_conn_timeout: 90s
+      max_idle_conns_per_host: 64
+    health:
+      path: "/healthz"
+      interval: 2s
+      timeout: 500ms
+      unhealthy_threshold: 3
+      healthy_threshold: 2
+    breaker:
+      min_requests: 20
+      failure_ratio: 0.5
+      consec_failures: 5
+      window: 10s
+      open_for: 10s
+      max_open_for: 60s
+      jitter_pct: 0.2
+      half_open_probes: 3
+      close_after: 2
+    adaptive:
+      algorithm: vegas_aimd
+      initial: 32
+      min: 4
+      max: 256
+      window: 250ms
+      min_samples: 5
+      backoff: 0.8
+      floor_windows: 20
+
+routes:
+  - match:
+      path_prefix: "/ping"
+    upstream: core
+  - match:
+      path_prefix: "/work"
+    upstream: core
+    rate_limit: api
+  - match:
+      path_prefix: "/slow"
+    upstream: core
+
+rate_limit:
+  redis:
+    addr: "redis:6379"
+    timeout: 5ms
+    pool_size: 64
+    bulkhead: 512
+    breaker:
+      min_requests: 10
+      failure_ratio: 0.5
+      consec_failures: 3
+      window: 5s
+      open_for: 5s
+      max_open_for: 30s
+  fallback:
+    shards: 64
+    slots_per_shard: 256
+    limit_divisor: 2
+  policies:
+    - name: api
+      algorithm: gcra
+      rate: 2000
+      period: 1s
+      burst: 200
+      key:
+        by: header
+        name: X-Api-Key
+      on_store_failure: local_fallback
+
+telemetry:
+  otlp_endpoint: "jaeger:4317"
+  sample_ratio: 0.05
+  log_level: info
+  access_log_sample: 0.01

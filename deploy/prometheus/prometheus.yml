@@ -1,0 +1,7 @@
+global
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "adaptive-l7-proxy"
+    static_configs:
+      - targets: ["proxy-1:9102", "proxy-2:9102"]
